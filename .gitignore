@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+
+# App Data
+temp_audio/
+state.json
+state.json.tmp
+data/
+
+# IDE
+.vscode/
+.idea/
+
+# Bmad / Agent Artifacts
+_bmad*/
+.agent/
+.gemini/
+brain/
+*.log

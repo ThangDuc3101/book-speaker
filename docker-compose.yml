@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  book-speaker:
+    build: .
+    container_name: book_speaker
+    # TTY and Stdin open are required for Textual TUI
+    tty: true
+    stdin_open: true
+    
+    volumes:
+      # Mount the current directory's 'data' folder to /app/data container path
+      # Place your PDFs in ./data locally
+      - ./data:/app/data
+      
+      # Persist state so you resume where you left off
+      - ./state.json:/app/state.json
+    
+    # Audio handling on Docker is OS-specific.
+    # On Linux: devices: ["/dev/snd"]
+    # On Windows: Audio passthrough is extremely difficult.
+    # RECOMMENDATION: This Docker setup handles Logic/TUI perfectly, 
+    # but you likely WON'T hear audio on Windows without complex PulseAudio setup.
