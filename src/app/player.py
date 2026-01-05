@@ -7,6 +7,7 @@ from typing import Optional, Callable
 
 from src.adapters.pdf_reader import PDFReader
 from src.adapters.tts_engine import TTSEngine
+from src.adapters.audio_mixer import AudioMixer
 from src.core.text_cleaner import TextCleaner
 from src.core.state_manager import StateManager
 
@@ -20,6 +21,8 @@ class BookPlayer:
     def __init__(self, tts_engine: TTSEngine, state_manager: StateManager):
         self.tts = tts_engine
         self.state_manager = state_manager
+        self.mixer = AudioMixer()
+        self.bg_music_path = None
         
         self.reader: Optional[PDFReader] = None
         self.cleaner = TextCleaner()
@@ -30,6 +33,9 @@ class BookPlayer:
         self.current_book_path = None
         self.is_playing = False
         self.should_stop = False
+        
+        # Background music process
+        self.bg_music_process = None
         
         # Callbacks for UI
         self.on_progress: Optional[Callable[[str], None]] = None
@@ -235,6 +241,49 @@ class BookPlayer:
         self.log("Playback Finished")
         self.is_playing = False
 
+    def start_bg_music(self):
+        """Start background music loop in separate process"""
+        if not self.bg_music_path or not os.path.exists(self.bg_music_path):
+            return
+            
+        if self.bg_music_process:
+            return  # Already playing
+            
+        try:
+            # Start ffplay with loop and reduced volume
+            # -loop 0 means infinite loop
+            # -volume 15 means 15% volume (0-100 scale)
+            self.bg_music_process = subprocess.Popen(
+                [
+                    "ffplay",
+                    "-nodisp",
+                    "-loop", "0",
+                    "-volume", "15",
+                    "-hide_banner",
+                    "-loglevel", "panic",
+                    self.bg_music_path
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
+            )
+            self.log(f"Background music started: {os.path.basename(self.bg_music_path)}")
+        except Exception as e:
+            self.log(f"Failed to start background music: {e}")
+            
+    def stop_bg_music(self):
+        """Stop background music loop"""
+        if self.bg_music_process:
+            try:
+                self.bg_music_process.terminate()
+                self.bg_music_process.wait(timeout=2)
+            except:
+                try:
+                    self.bg_music_process.kill()
+                except:
+                    pass
+            self.bg_music_process = None
+            self.log("Background music stopped")
+
     async def run(self):
         """
         Main entry to run the pipeline.
@@ -242,14 +291,21 @@ class BookPlayer:
         self.is_playing = True
         self.should_stop = False
         
+        # Start background music if enabled
+        self.start_bg_music()
+        
         # Gather all tasks
         await asyncio.gather(
             self.producer_text_extraction(),
             self.transformer_tts(),
             self.consumer_playback()
         )
+        
+        # Stop background music when done
+        self.stop_bg_music()
 
     def stop(self):
         self.should_stop = True
+        self.stop_bg_music()
         # Drain queues?
         # For now just flag. logic will break loops.

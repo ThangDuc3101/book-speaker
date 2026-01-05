@@ -1,8 +1,17 @@
 from src.ui.app import BookSpeakerApp
 import sys
 import subprocess
+import os
 
 import shutil
+
+# PyInstaller creates a temp folder and stores path in _MEIPASS
+# Add it to PATH so ffmpeg can be found
+if getattr(sys, 'frozen', False):
+    # Running in PyInstaller bundle
+    bundle_dir = sys._MEIPASS
+    # Add bundle dir to PATH so subprocess can find ffmpeg/ffplay
+    os.environ['PATH'] = bundle_dir + os.pathsep + os.environ.get('PATH', '')
 
 def check_ffmpeg():
     # F7 Fix: Use shutil.which for cleaner check

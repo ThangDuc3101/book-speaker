@@ -15,6 +15,11 @@ data/
 .vscode/
 .idea/
 
+# Build artifacts
+build/
+dist/
+*.spec
+
 # Bmad / Agent Artifacts
 _bmad*/
 .agent/

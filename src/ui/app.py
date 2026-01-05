@@ -76,6 +76,7 @@ class BookSpeakerApp(App):
         Binding("q", "quit", "Quit"),
         Binding("space", "toggle_play", "Play/Pause"),
         Binding("l", "pick_file", "Load Book"),
+        Binding("m", "toggle_music", "Toggle Music"),
     ]
 
     def __init__(self):
@@ -108,6 +109,9 @@ class BookSpeakerApp(App):
             id="voice_select",
             allow_blank=False
         )
+        
+        # Music Toggle Button
+        yield Button("🎵 Music: OFF", id="btn_music_toggle", variant="default")
 
         # The Smart Action Button
         yield Button("LOAD BOOK", id="action_button", variant="primary")
@@ -169,6 +173,8 @@ class BookSpeakerApp(App):
             await self.change_page(-1)
         elif btn_id == "btn_next":
             await self.change_page(1)
+        elif btn_id == "btn_music_toggle":
+            self.action_toggle_music()
 
     async def change_page(self, offset: int):
         if not self.player.current_book_path:
@@ -298,10 +304,52 @@ class BookSpeakerApp(App):
             command=self.action_toggle_play,
             help="Start/Stop"
         )
+        
+        # Music
+        yield Hit(
+            score=1,
+            match_text="Music Toggle Background",
+            text="Toggle Background Music",
+            command=self.action_toggle_music,
+            help="Enable/Disable background music from 'music/' folder"
+        )
+
         # Voices
         voices = [("Hoài My", "vi-VN-HoaiMyNeural"), ("Nam Minh", "vi-VN-NamMinhNeural")]
         for name, vid in voices:
             yield Hit(score=1, match_text=f"Voice {name}", text=f"Voice: {name}", command=lambda v=vid: self.set_voice(v), help=f"Set voice {name}")
+
+    def action_toggle_music(self):
+        # 1. Check if already playing
+        if self.player.bg_music_path:
+            self.player.bg_music_path = None
+            self.log_msg("Background Music: OFF")
+            try:
+                self.query_one("#btn_music_toggle").label = "🎵 Music: OFF"
+            except: pass
+            return
+
+        # 2. Check music folder
+        music_dir = "music"
+        if not os.path.exists(music_dir):
+            os.makedirs(music_dir)
+            
+        files = [f for f in os.listdir(music_dir) if f.lower().endswith(".mp3")]
+        
+        if not files:
+            self.log_msg("No .mp3 files found in 'music/' folder!")
+            return
+            
+        # 3. Pick first one (or random could be improved)
+        import random
+        selected = random.choice(files)
+        full_path = os.path.abspath(os.path.join(music_dir, selected))
+        
+        self.player.bg_music_path = full_path
+        self.log_msg(f"Background Music: ON ({selected})")
+        try:
+            self.query_one("#btn_music_toggle").label = "🎵 Music: ON"
+        except: pass
 
     def set_voice(self, voice_id):
         self.player.tts.voice = voice_id
